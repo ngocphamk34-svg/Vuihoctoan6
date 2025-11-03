@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Tính Nhanh 6 - Luyện Tính Toán</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+body {
+  font-family: "Segoe UI", Arial;
+  background: linear-gradient(135deg,#dbeafe,#f0f9ff);
+  margin: 0; padding: 0;
+}
+.container {
+  max-width: 720px; margin: 20px auto; background: #fff;
+  border-radius: 16px; padding: 20px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+}
+h1 { text-align:center; color:#0077cc; margin-bottom:10px; }
+select, input, button {
+  padding:8px; border-radius:8px; border:1px solid #ccc;
+  margin:4px;
+}
+button {
+  background:#0077cc; color:white; cursor:pointer;
+  transition:0.2s;
+}
+button:hover { background:#005fa3; transform:scale(1.03); }
+.card { margin-top:10px; padding:10px; border:1px solid #ddd; border-radius:10px; background:#fafafa; }
+#leaderboard table { width:100%; border-collapse: collapse; }
+#leaderboard th,#leaderboard td{ border:1px solid #ddd; padding:6px; text-align:center; }
+#feedback { font-weight:bold; margin-top:8px; }
+#hintText { color:#555; font-style:italic; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🧮 Tính Nhanh 6</h1>
+
+<!-- Âm thanh đúng / sai -->
+<audio id="soundCorrect" preload="auto">
+  <source src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" type="audio/ogg">
+</audio>
+<audio id="soundWrong" preload="auto">
+  <source src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" type="audio/ogg">
+</audio>
+
+<!-- Đăng nhập tên học sinh -->
+<div id="loginArea" class="card">
+  <h3>Nhập tên học sinh để bắt đầu</h3>
+  <input id="studentName" placeholder="Ví dụ: Nguyễn Minh Anh" />
+  <button id="startBtn">Bắt đầu</button>
+</div>
+
+<!-- Khu vực chính -->
+<div id="mainArea" style="display:none;">
+  <div class="card">
+    <label>Chủ đề:
+      <select id="topic">
+        <option value="int">Số nguyên</option>
+        <option value="percent">Phần trăm</option>
+      </select>
+    </label>
+    <label>Độ khó:
+      <select id="level">
+        <option value="1">Dễ</option>
+        <option value="2">Trung bình</option>
+        <option value="3">Khó</option>
+      </select>
+    </label>
+    <button id="gen">Luyện tập</button>
+    <button id="startTest">Thi nhanh 5 câu</button>
+  </div>
+
+  <!-- Luyện tập -->
+  <div id="problemArea" class="card" style="display:none;">
+    <div id="qText" style="font-size:18px;margin-bottom:6px;"></div>
+    <input id="answer" placeholder="Nhập đáp án" />
+    <button id="check">Kiểm tra</button>
+    <button id="hintBtn">Gợi ý</button>
+    <div id="feedback"></div>
+    <div id="hintText"></div>
+  </div>
+
+  <!-- Thi nhanh -->
+  <div id="testArea" class="card" style="display:none;">
+    <h3>Thi nhanh: <span id="qn">0</span>/5 &nbsp; ⏱ <span id="timer">--</span>s</h3>
+    <div id="testQ" style="font-size:18px;margin-bottom:8px;"></div>
+    <input id="testAns" placeholder="Đáp án" />
+    <button id="nextQ">Trả lời</button>
+    <div id="testFeedback" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- Bảng xếp hạng -->
+  <div id="leaderboard" class="card">
+    <h3>🏆 Bảng xếp hạng</h3>
+    <table>
+      <thead><tr><th>Học sinh</th><th>Điểm cao nhất</th><th>Ngày</th></tr></thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<script>
+let user = "";
+const correctSound = document.getElementById("soundCorrect");
+const wrongSound = document.getElementById("soundWrong");
+
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+// Sinh bài toán
+function genProblem(topic,level){
+  if(topic==='int'){
+    let a=randInt(-10*level,10*level), b=randInt(1,10*level);
+    let ops=['+','-','×','÷']; let op=ops[randInt(0,3)];
+    if(op==='÷'){ let prod=a*b; return {q:`${prod} ÷ ${b} = ?`, a:(prod/b), hint:`Chia ${prod} cho ${b}`}; }
+    let ans=eval(`${a}${op.replace('×','*').replace('÷','/')}${b}`);
+    return {q:`${a} ${op} ${b} = ?`, a:ans, hint:"Tính tuần tự phép toán"};
+  }
+  if(topic==='percent'){
+    let p=randInt(10,90), n=randInt(20,200);
+    return {q:`${p}% của ${n} là bao nhiêu?`, a:p/100*n, hint:"Chuyển phần trăm sang thập phân rồi nhân"};
+  }
+  return {q:"5 + 7 = ?", a:12, hint:"Cộng hai số"};
+}
+
+// Bắt đầu
+document.getElementById("startBtn").onclick = () => {
+  user = document.getElementById("studentName").value.trim();
+  if(!user){ alert("Nhập tên nhé!"); return; }
+  localStorage.setItem("user",user);
+  document.getElementById("loginArea").style.display="none";
+  document.getElementById("mainArea").style.display="block";
+  loadLeaderboard();
+  let p = genProblem("int",1);
+  window._cur = p;
+  document.getElementById("problemArea").style.display="block";
+  document.getElementById("qText").textContent = p.q;
+};
+
+// Luyện tập
+document.getElementById("gen").onclick = ()=>{
+  let topic=document.getElementById("topic").value;
+  let lvl=parseInt(document.getElementById("level").value);
+  let p=genProblem(topic,lvl);
+  window._cur=p;
+  document.getElementById("problemArea").style.display="block";
+  document.getElementById("qText").textContent=p.q;
+  document.getElementById("answer").value="";
+  document.getElementById("feedback").textContent="";
+  document.getElementById("hintText").textContent="";
+};
+
+document.getElementById("check").onclick = ()=>{
+  let ans=parseFloat(document.getElementById("answer").value);
+  if(isNaN(ans)){ alert("Nhập số nhé!"); return; }
+  let ok=Math.abs(ans-window._cur.a)<1e-6;
+  if(ok){
+    correctSound.play();
+    document.getElementById("feedback").textContent="✅ Đúng rồi!";
+    document.body.style.background="#e6ffed";
+  } else {
+    wrongSound.play();
+    document.getElementById("feedback").textContent=`❌ Sai, đáp án: ${window._cur.a}`;
+    document.body.style.background="#ffe6e6";
+  }
+  setTimeout(()=>document.body.style.background="linear-gradient(135deg,#dbeafe,#f0f9ff)",600);
+};
+
+document.getElementById("hintBtn").onclick = ()=>{
+  document.getElementById("hintText").textContent=window._cur.hint;
+};
+
+// Thi nhanh
+let state={i:0,score:0,qs:[],timer:null,rem:0};
+document.getElementById("startTest").onclick = ()=>{
+  let topic=document.getElementById("topic").value;
+  let lvl=parseInt(document.getElementById("level").value);
+  state.i=0; state.score=0; state.qs=[];
+  for(let i=0;i<5;i++) state.qs.push(genProblem(topic,lvl));
+  document.getElementById("testArea").style.display="block";
+  nextQ(); startTimer(60);
+};
+function nextQ(){
+  if(state.i>=5){ endTest(); return; }
+  let q=state.qs[state.i];
+  document.getElementById("testQ").textContent=`Câu ${state.i+1}: ${q.q}`;
+  document.getElementById("qn").textContent=state.i+1;
+  document.getElementById("testAns").value="";
+}
+document.getElementById("nextQ").onclick = ()=>{
+  let ans=parseFloat(document.getElementById("testAns").value);
+  let real=state.qs[state.i].a;
+  if(Math.abs(ans-real)<1e-6){
+    state.score++; correctSound.play();
+  } else { wrongSound.play(); }
+  state.i++; nextQ();
+};
+function startTimer(sec){
+  state.rem=sec;
+  document.getElementById("timer").textContent=state.rem;
+  if(state.timer) clearInterval(state.timer);
+  state.timer=setInterval(()=>{
+    state.rem--; document.getElementById("timer").textContent=state.rem;
+    if(state.rem<=0){ clearInterval(state.timer); endTest(); }
+  },1000);
+}
+function endTest(){
+  if(state.timer) clearInterval(state.timer);
+  document.getElementById("testFeedback").textContent=`Hoàn thành! Điểm: ${state.score}/5`;
+  saveResult(user,state.score);
+}
+
+// Lưu & BXH
+function saveResult(name,score){
+  const time=new Date().toLocaleString();
+  let data=JSON.parse(localStorage.getItem("results")||"[]");
+  data.push({name,score,time});
+  localStorage.setItem("results",JSON.stringify(data));
+  loadLeaderboard();
+}
+function loadLeaderboard(){
+  let body=document.getElementById("rankBody");
+  let data=JSON.parse(localStorage.getItem("results")||"[]");
+  let best={};
+  data.forEach(x=>{ if(!best[x.name]||x.score>best[x.name].score) best[x.name]=x; });
+  let arr=Object.values(best).sort((a,b)=>b.score-a.score);
+  body.innerHTML=arr.map(r=>`<tr><td>${r.name}</td><td>${r.score}</td><td>${r.time}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
